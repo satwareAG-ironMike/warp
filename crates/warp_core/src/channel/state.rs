@@ -15,6 +15,9 @@ use crate::features::FeatureFlag;
 
 lazy_static! {
     static ref CHANNEL_STATE: Mutex<ChannelState> = Mutex::new(ChannelState::init());
+    /// Explicit local-only profile override (`Some` once [`ChannelState::set_local_only`]
+    /// runs); `None` derives the profile from `WARP_LOCAL_ONLY`.
+    static ref LOCAL_ONLY_OVERRIDE: Mutex<Option<bool>> = Mutex::new(None);
 }
 
 #[cfg(feature = "test-util")]
@@ -83,6 +86,31 @@ impl ChannelState {
 
     pub fn is_release_bundle() -> bool {
         cfg!(feature = "release_bundle")
+    }
+
+    /// Whether the local-only runtime profile is active: the process runs
+    /// entirely against local resources and must not contact the Warp cloud.
+    /// Activated by `WARP_LOCAL_ONLY=1` or the `--local-only` CLI flag.
+    pub fn is_local_only() -> bool {
+        if let Some(enabled) = *LOCAL_ONLY_OVERRIDE.lock() {
+            return enabled;
+        }
+        std::env::var("WARP_LOCAL_ONLY").ok().as_deref() == Some("1")
+    }
+
+    /// Forces the local-only profile on or off, taking precedence over the
+    /// `WARP_LOCAL_ONLY` environment variable.
+    pub fn set_local_only(enabled: bool) {
+        *LOCAL_ONLY_OVERRIDE.lock() = Some(enabled);
+    }
+
+    /// Whether the `--server-root-url` / `--ws-server-url` /
+    /// `--session-sharing-server-url` overrides (and their env-var
+    /// equivalents) apply to this process. Internal dev channels always
+    /// honor them; other channels only in local-only mode, where redirecting
+    /// the server URLs is the point.
+    pub fn allows_server_url_overrides() -> bool {
+        Self::channel().allows_server_url_overrides() || Self::is_local_only()
     }
 
     pub fn enable_debug_features() -> bool {

@@ -1151,7 +1151,7 @@ fn terminal_status_log_outcome_labels_are_low_cardinality() {
 fn task_env_vars_include_parent_run_id_when_present() {
     let task_id: AmbientAgentTaskId = "550e8400-e29b-41d4-a716-446655440000".parse().unwrap();
     let env_vars = task_env_vars(Some(&task_id), Some("parent-run-123"), Harness::Claude);
-    let overrides_allowed = ChannelState::channel().allows_server_url_overrides();
+    let overrides_allowed = ChannelState::allows_server_url_overrides();
 
     assert_eq!(
         env_vars.get(&OsString::from(OZ_RUN_ID_ENV)),
@@ -1223,7 +1223,7 @@ fn task_env_vars_include_parent_run_id_when_present() {
 fn task_env_vars_omit_parent_run_id_when_absent() {
     let task_id: AmbientAgentTaskId = "550e8400-e29b-41d4-a716-446655440001".parse().unwrap();
     let env_vars = task_env_vars(Some(&task_id), None, Harness::Oz);
-    let overrides_allowed = ChannelState::channel().allows_server_url_overrides();
+    let overrides_allowed = ChannelState::allows_server_url_overrides();
 
     assert_eq!(
         env_vars.get(&OsString::from(OZ_RUN_ID_ENV)),
