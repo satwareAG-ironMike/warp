@@ -656,8 +656,7 @@ impl CliCommand {
             CliCommand::Schedule(_) => true,
             CliCommand::Secret(_) => true,
             CliCommand::Runner(_) => true,
-            CliCommand::Agent(_)
-            | CliCommand::MCP(_)
+            CliCommand::MCP(_)
             | CliCommand::Run(_)
             | CliCommand::Model(_)
             | CliCommand::MemoryStore(_)
