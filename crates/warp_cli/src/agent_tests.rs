@@ -65,7 +65,10 @@ fn provider_flags_parse() {
         run_args.provider_endpoint.as_deref(),
         Some("http://localhost:8080/v1")
     );
-    assert_eq!(run_args.provider_api_key_env.as_deref(), Some("LOCAL_LLM_KEY"));
+    assert_eq!(
+        run_args.provider_api_key_env.as_deref(),
+        Some("LOCAL_LLM_KEY")
+    );
     assert_eq!(run_args.provider_model.as_deref(), Some("qwen3-35b-a3b"));
     assert!(run_args.has_provider_direct_config());
     assert!(run_args.validate_provider_args(true).is_ok());
