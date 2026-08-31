@@ -8,7 +8,7 @@ use url::Url;
 use warp_core::channel::ChannelState;
 use warp_core::features::FeatureFlag;
 
-use crate::agent::OutputFormat;
+use crate::agent::{AgentCommand, OutputFormat};
 
 #[cfg(windows)]
 mod process_handle;
@@ -143,6 +143,16 @@ pub struct Args {
     /// Enable debug mode.
     #[arg(long = "debug", global = true, help = "Enable debug logging")]
     debug: bool,
+
+    /// Run entirely against local resources: no warp.dev account and no cloud
+    /// API traffic. Cloud-only subcommands fail fast with a local-mode error.
+    #[arg(
+        long = "local-only",
+        global = true,
+        env = "WARP_LOCAL_ONLY",
+        help = "Run against local resources only; disable warp.dev cloud access"
+    )]
+    local_only: bool,
 
     /// Override the server root URL.
     #[arg(
@@ -480,6 +490,11 @@ impl Args {
         self.server_root_url.as_deref()
     }
 
+    /// Returns true if local-only mode was requested via flag or env.
+    pub fn local_only(&self) -> bool {
+        self.local_only
+    }
+
     pub fn ws_server_url(&self) -> Option<&str> {
         self.ws_server_url.as_deref()
     }
@@ -621,6 +636,44 @@ pub enum CliCommand {
 }
 
 impl CliCommand {
+    /// Whether this command talks to the Warp cloud and is therefore
+    /// unavailable in local-only mode. Local-harness `agent run` is
+    /// deliberately excluded: it is the local automation surface.
+    pub fn is_cloud_only(&self) -> bool {
+        match self {
+            CliCommand::Agent(agent_cmd) => match agent_cmd {
+                AgentCommand::RunCloud(_) => true,
+                AgentCommand::Run(_) => false,
+                AgentCommand::Profile(_)
+                | AgentCommand::List(_)
+                | AgentCommand::Get(_)
+                | AgentCommand::Create(_)
+                | AgentCommand::Update(_)
+                | AgentCommand::Delete(_)
+                | AgentCommand::Skills(_) => true,
+            },
+            CliCommand::Environment(_) => true,
+            CliCommand::Schedule(_) => true,
+            CliCommand::Secret(_) => true,
+            CliCommand::Runner(_) => true,
+            CliCommand::Agent(_)
+            | CliCommand::MCP(_)
+            | CliCommand::Run(_)
+            | CliCommand::Model(_)
+            | CliCommand::MemoryStore(_)
+            | CliCommand::Memory(_)
+            | CliCommand::Login
+            | CliCommand::Logout
+            | CliCommand::Whoami
+            | CliCommand::Provider(_)
+            | CliCommand::Integration(_)
+            | CliCommand::Federate(_)
+            | CliCommand::HarnessSupport(_)
+            | CliCommand::Artifact(_)
+            | CliCommand::ApiKey(_) => false,
+        }
+    }
+
     /// Returns the command path used to identify this invocation in tracing.
     pub fn as_str_for_tracing(&self) -> &'static str {
         match self {

@@ -756,6 +756,11 @@ pub fn run() -> Result<()> {
     // Parse command-line arguments.
     let args = warp_cli::Args::from_env();
 
+    // Pin the local-only profile before anything reads it.
+    if args.local_only() {
+        ChannelState::set_local_only(true);
+    }
+
     // Server URL overrides are honored on internal dev channels and in local-only mode. Other
     // channels silently ignore `--server-root-url` / `--ws-server-url` / `--session-sharing-server-url`
     // (and their `WARP_*` env-var equivalents) so shipped builds can't be redirected away from their

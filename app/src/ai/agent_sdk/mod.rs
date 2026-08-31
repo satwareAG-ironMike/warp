@@ -1629,6 +1629,17 @@ fn launch_command(
     command: CliCommand,
     global_options: GlobalOptions,
 ) -> anyhow::Result<()> {
+    // Cloud-only commands fail fast in local-only mode instead of surfacing
+    // confusing auth or connection errors.
+    if command.is_cloud_only() {
+        // jane: plain stderr error; JSON envelope per-command when a consumer needs it
+        return Err(anyhow::anyhow!(
+            "local-only mode is active (--local-only or WARP_LOCAL_ONLY=1): \
+             this command requires the Warp cloud and is unavailable. \
+             Drop the flag or unset the variable to use cloud commands."
+        ));
+    }
+
     let parent_span = tracing::Span::current();
     let requires_auth = command_requires_auth(&command);
 
