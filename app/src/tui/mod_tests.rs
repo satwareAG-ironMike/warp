@@ -52,6 +52,25 @@ fn credentials_with_user_identity_start_logged_in() {
     ));
 }
 
+/// Single test (not parallel cases) because the local-only flag is process
+/// global; it must end with the flag off so sibling tests see the default.
+#[test]
+fn local_only_mode_pins_logged_in_regardless_of_identity() {
+    ChannelState::set_local_only(true);
+    let auth_state = AuthState::new_logged_out_for_test();
+
+    assert!(matches!(
+        initial_login_phase(&auth_state),
+        TuiLoginPhase::LoggedIn
+    ));
+
+    ChannelState::set_local_only(false);
+    assert!(matches!(
+        initial_login_phase(&auth_state),
+        TuiLoginPhase::SignedOutWelcome
+    ));
+}
+
 #[test]
 fn missing_credentials_and_identity_start_signed_out() {
     let auth_state = AuthState::new_logged_out_for_test();
