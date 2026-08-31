@@ -98,7 +98,9 @@ async fn chat_completions_sends_exact_request_and_parses_tool_calls() {
     let mock = server
         .mock("POST", "/v1/chat/completions")
         .match_header("authorization", "Bearer secret-key")
-        .match_body(mockito::Matcher::PartialJson(expected_body))
+        // Exact JSON equality proves nothing beyond the declared fields is
+        // sent (in particular: no API key material in the body).
+        .match_body(mockito::Matcher::Json(expected_body))
         .with_status(200)
         .with_header("content-type", "application/json")
         .with_body(response_body.to_string())
