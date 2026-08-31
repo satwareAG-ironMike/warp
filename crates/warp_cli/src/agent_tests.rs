@@ -33,3 +33,61 @@ fn harness_from_config_name_round_trips_unknown() {
         Some(Harness::Unknown),
     );
 }
+
+#[test]
+fn provider_flags_parse() {
+    use clap::Parser as _;
+
+    let args = crate::Args::try_parse_from([
+        "warp",
+        "agent",
+        "run",
+        "-p",
+        "hi",
+        "--local-only",
+        "--provider-endpoint",
+        "http://localhost:8080/v1",
+        "--provider-api-key-env",
+        "LOCAL_LLM_KEY",
+        "--provider-model",
+        "qwen3-35b-a3b",
+    ])
+    .unwrap();
+
+    let Some(crate::Command::CommandLine(boxed_cmd)) = args.command else {
+        panic!("Expected a CLI command");
+    };
+    let crate::CliCommand::Agent(AgentCommand::Run(run_args)) = boxed_cmd.as_ref() else {
+        panic!("Expected `warp agent run`");
+    };
+
+    assert_eq!(
+        run_args.provider_endpoint.as_deref(),
+        Some("http://localhost:8080/v1")
+    );
+    assert_eq!(run_args.provider_api_key_env.as_deref(), Some("LOCAL_LLM_KEY"));
+    assert_eq!(run_args.provider_model.as_deref(), Some("qwen3-35b-a3b"));
+    assert!(run_args.has_provider_direct_config());
+    assert!(run_args.validate_provider_args(true).is_ok());
+    // Client-direct without local-only mode would risk cloud egress; rejected.
+    assert!(run_args.validate_provider_args(false).is_err());
+    // Partial config without an endpoint is rejected.
+    let args = crate::Args::try_parse_from([
+        "warp",
+        "agent",
+        "run",
+        "-p",
+        "hi",
+        "--local-only",
+        "--provider-model",
+        "qwen3-35b-a3b",
+    ])
+    .unwrap();
+    let Some(crate::Command::CommandLine(boxed_cmd)) = args.command else {
+        panic!("Expected a CLI command");
+    };
+    let crate::CliCommand::Agent(AgentCommand::Run(run_args)) = boxed_cmd.as_ref() else {
+        panic!("Expected `warp agent run`");
+    };
+    assert!(run_args.validate_provider_args(true).is_err());
+}
