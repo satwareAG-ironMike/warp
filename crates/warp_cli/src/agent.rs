@@ -563,6 +563,26 @@ pub struct RunAgentArgs {
     #[arg(long = "harness", value_name = "HARNESS", default_value_t = Harness::Oz, hide = true)]
     pub harness: Harness,
 
+    /// Base URL of an OpenAI-compatible provider endpoint for client-direct
+    /// runs (e.g. `http://localhost:8080/v1`). Requests go straight from the
+    /// client to this endpoint with no warp.dev relay, so it requires
+    /// local-only mode.
+    #[arg(long = "provider-endpoint", value_name = "URL")]
+    pub provider_endpoint: Option<String>,
+
+    /// Name of the environment variable holding the provider API key.
+    ///
+    /// The key value is never passed on the command line or in the config
+    /// file; it is read from the environment at call time and never
+    /// persisted to conversations or exports.
+    #[arg(long = "provider-api-key-env", value_name = "VAR")]
+    pub provider_api_key_env: Option<String>,
+
+    /// Model name sent to the provider endpoint (OpenAI-compatible `model`
+    /// request field), e.g. `qwen3-35b-a3b`.
+    #[arg(long = "provider-model", value_name = "MODEL")]
+    pub provider_model: Option<String>,
+
     /// Skip the initial LLM turn for this run. Used by the empty-prompt cloud-handoff
     /// path so the cloud agent comes up ready for follow-up without hallucinating a
     /// response against an empty user message.
@@ -602,6 +622,36 @@ impl RunAgentArgs {
         let mut specs = self.mcp_specs.clone();
         specs.extend(self.mcp_servers.iter().cloned().map(MCPSpec::Uuid));
         specs
+    }
+
+    /// Whether client-direct provider options are configured.
+    pub fn has_provider_direct_config(&self) -> bool {
+        self.provider_endpoint.is_some()
+            || self.provider_api_key_env.is_some()
+            || self.provider_model.is_some()
+    }
+
+    /// Validate client-direct provider options. `local_only` reflects the
+    /// resolved local-only profile state; client-direct runs egress straight
+    /// to the configured endpoint and are therefore only meaningful (and only
+    /// allowed) without cloud access.
+    pub fn validate_provider_args(&self, local_only: bool) -> Result<(), String> {
+        if !self.has_provider_direct_config() {
+            return Ok(());
+        }
+        if !local_only {
+            return Err(
+                "provider options require local-only mode: pass --local-only (or set \
+                 WARP_LOCAL_ONLY=1) so no traffic reaches warp.dev"
+                    .to_string(),
+            );
+        }
+        if self.provider_endpoint.is_none() {
+            return Err("--provider-api-key-env/--provider-model require \
+                        --provider-endpoint"
+                .to_string());
+        }
+        Ok(())
     }
 }
 

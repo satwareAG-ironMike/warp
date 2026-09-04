@@ -3259,3 +3259,34 @@ fn report_external_reference_missing_reference_type_fails() {
         "missing --reference-type should fail to parse"
     );
 }
+
+#[test]
+fn local_only_flag_parses_before_and_after_subcommand() {
+    let args = Args::try_parse_from(["warp", "--local-only", "login"]).unwrap();
+    assert!(args.local_only());
+
+    let args = Args::try_parse_from(["warp", "login", "--local-only"]).unwrap();
+    assert!(args.local_only());
+
+    // No negative case: the flag is env-mapped (WARP_LOCAL_ONLY), so a
+    // default-false assertion would depend on the host environment.
+}
+
+#[test]
+fn cloud_only_classifier_keeps_local_agent_run_available() {
+    let cloud_only_of = |argv: &[&str]| {
+        let args = Args::try_parse_from(argv).unwrap();
+        let Some(Command::CommandLine(boxed_cmd)) = args.command else {
+            panic!("Expected a CLI command for {argv:?}");
+        };
+        boxed_cmd.is_cloud_only()
+    };
+
+    // Local automation surface stays available in local-only mode.
+    assert!(!cloud_only_of(&["warp", "agent", "run", "-p", "hi"]));
+    // Cloud paths are cloud-only.
+    assert!(cloud_only_of(&["warp", "agent", "run-cloud", "-p", "hi"]));
+    // Auth surfaces handle local-only mode with notices, not cloud errors.
+    assert!(!cloud_only_of(&["warp", "login"]));
+    assert!(!cloud_only_of(&["warp", "whoami"]));
+}

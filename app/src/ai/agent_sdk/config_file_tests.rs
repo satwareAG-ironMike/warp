@@ -272,3 +272,25 @@ fn merge_precedence_file_computer_use_enabled_when_cli_none() {
 
     assert_eq!(merged.computer_use_enabled, Some(true));
 }
+
+#[test]
+fn config_file_provider_fields_load_from_yaml() {
+    let contents = r#"
+provider_endpoint: http://localhost:8080/v1
+provider_api_key_env: LOCAL_LLM_KEY
+provider_model: qwen3-35b-a3b
+"#;
+
+    let file = write_temp(".yaml", contents);
+    let loaded = super::load_config_file(file.path()).unwrap();
+
+    assert_eq!(
+        loaded.file.provider_endpoint.as_deref(),
+        Some("http://localhost:8080/v1")
+    );
+    assert_eq!(
+        loaded.file.provider_api_key_env.as_deref(),
+        Some("LOCAL_LLM_KEY")
+    );
+    assert_eq!(loaded.file.provider_model.as_deref(), Some("qwen3-35b-a3b"));
+}

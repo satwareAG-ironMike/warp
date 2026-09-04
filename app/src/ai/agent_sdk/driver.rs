@@ -121,6 +121,7 @@ pub(crate) mod git_credentials;
 pub(crate) mod harness;
 mod harness_output_monitor;
 pub(super) mod output;
+pub(crate) mod provider_direct;
 mod snapshot;
 pub(crate) mod terminal;
 

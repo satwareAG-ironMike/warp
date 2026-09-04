@@ -32,6 +32,17 @@ pub struct AgentConfigSnapshotFile {
     pub host: Option<String>,
     #[serde(default)]
     pub computer_use_enabled: Option<bool>,
+    /// Base URL of an OpenAI-compatible provider endpoint for client-direct
+    /// runs. Requires local-only mode at run time.
+    #[serde(default)]
+    pub provider_endpoint: Option<String>,
+    /// Name of the environment variable holding the provider API key. The
+    /// key value itself must never appear in the config file.
+    #[serde(default)]
+    pub provider_api_key_env: Option<String>,
+    /// Model name sent to the provider endpoint (OpenAI-compatible `model`).
+    #[serde(default)]
+    pub provider_model: Option<String>,
 }
 
 #[derive(Debug, Clone)]

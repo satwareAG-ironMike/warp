@@ -14,6 +14,12 @@ use crate::workspaces::workspace::Workspace;
 
 /// Kick off a device authorization login flow and handle auth events.
 pub fn login(ctx: &mut AppContext) -> Result<()> {
+    if warp_core::channel::ChannelState::is_local_only() {
+        println!("Local-only mode: no warp.dev login is required or performed.");
+        ctx.terminate_app(TerminationMode::ForceTerminate, None);
+        return Ok(());
+    }
+
     let auth_state = AuthStateProvider::as_ref(ctx).get();
     let has_cached_credentials = auth_state.is_logged_in();
 
@@ -182,6 +188,13 @@ impl SingletonEntity for WhoamiRunner {}
 
 /// Print information about the currently authenticated principal.
 pub fn whoami(ctx: &mut AppContext, output_format: OutputFormat) -> Result<()> {
+    if warp_core::channel::ChannelState::is_local_only() {
+        // jane: plain-text notice in all output formats; JSON envelope when a consumer needs it
+        println!("Local-only mode: not signed in to warp.dev (no cloud identity).");
+        ctx.terminate_app(TerminationMode::ForceTerminate, None);
+        return Ok(());
+    }
+
     let auth_state = AuthStateProvider::as_ref(ctx).get();
     let principal_type = auth_state.principal_type().unwrap_or_default();
 

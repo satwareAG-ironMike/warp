@@ -20,6 +20,7 @@ use telemetry::{
 };
 use url::Url;
 pub use user_info::{TuiUserInfoManager, TuiUserInfoManagerEvent, TuiUserInfoSnapshot};
+use warp_core::channel::ChannelState;
 use warp_core::telemetry::TelemetryEvent as _;
 use warpui::{AppContext, Entity, SingletonEntity};
 
@@ -241,7 +242,16 @@ fn has_validated_identity(auth_state: &AuthState) -> bool {
     auth_state.is_logged_in() && auth_state.user_id().is_some()
 }
 
+/// Local-only mode has no cloud identity: the phase pins to LoggedIn so the
+/// TUI renders local sessions unauthenticated.
+fn local_mode_login_phase() -> Option<TuiLoginPhase> {
+    ChannelState::is_local_only().then_some(TuiLoginPhase::LoggedIn)
+}
+
 fn initial_login_phase(auth_state: &AuthState) -> TuiLoginPhase {
+    if let Some(phase) = local_mode_login_phase() {
+        return phase;
+    }
     if has_validated_identity(auth_state) {
         TuiLoginPhase::LoggedIn
     } else {
@@ -250,6 +260,11 @@ fn initial_login_phase(auth_state: &AuthState) -> TuiLoginPhase {
 }
 
 fn handle_auth_manager_event(event: &AuthManagerEvent, ctx: &mut AppContext) {
+    // Local-only mode pins the login phase; auth events must not flip it or
+    // trigger cloud flows.
+    if ChannelState::is_local_only() {
+        return;
+    }
     match event {
         AuthManagerEvent::ReceivedDeviceAuthorizationCode {
             verification_url,
@@ -388,6 +403,11 @@ fn start_tui_device_login_with_entrypoint(
 }
 /// Logs out the current TUI user and sends them to Warp web's logged-out flow.
 pub fn log_out_tui(ctx: &mut AppContext) {
+    // Local-only mode never logged in; a logout must not reset the pinned
+    // phase or start a device flow.
+    if ChannelState::is_local_only() {
+        return;
+    }
     auth::log_out(ctx);
     TuiOnboardingMarkers::handle(ctx).update(ctx, |markers, ctx| {
         markers.reset_for_account_transition(ctx);
